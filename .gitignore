@@ -1,0 +1,9 @@
+# 개인 로컬 설정
+.claude/settings.local.json
+
+# 비밀 정보
+.env
+
+# 운영체제 파일
+.DS_Store
+Thumbs.db

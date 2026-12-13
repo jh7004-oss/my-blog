@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Blog</title>
+  <meta name="description" content="">
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+  <script>
+    // 첫 화면이 깜빡이지 않도록 저장된 테마를 먼저 적용한다.
+    try {
+      const saved = localStorage.getItem('my-blog-theme');
+      if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/theme.js"></script>
+  <script type="module" src="js/post.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="site-title" href="index.html">My Blog</a>
+    <button class="theme-toggle" type="button" hidden></button>
+  </header>
+
+  <main>
+    <p class="status" role="status">글을 불러오는 중입니다.</p>
+    <article class="post" hidden>
+      <header class="post-header">
+        <h1 class="post-title"></h1>
+        <p class="post-meta"></p>
+      </header>
+      <div class="post-body"></div>
+    </article>
+    <p class="back"><a href="index.html">글 목록으로</a></p>
+  </main>
+
+  <noscript><p class="status">이 블로그를 보려면 JavaScript를 켜 주세요.</p></noscript>
+  <script>
+    if (location.protocol === 'file:') {
+      document.querySelector('.status').textContent = '파일을 직접 열면 글을 불러올 수 없습니다. 로컬 서버를 실행한 뒤 접속해 주세요.';
+    }
+  </script>
+</body>
+</html>
