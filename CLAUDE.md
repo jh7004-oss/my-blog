@@ -37,6 +37,10 @@ npx http-server -c-1
 
 `http://localhost:8080`에서 확인한다. 개발용 도구일 뿐이므로 `package.json`에 추가하지 않는다.
 
+## 배포
+
+`main`에 push하면 GitHub Pages(https://jh7004-oss.github.io/my-blog/)에 반영된다. `.nojekyll`을 지우지 않는다. 없으면 GitHub가 front matter가 있는 `.md`를 HTML로 바꿔 버려 글을 불러올 수 없다.
+
 ## 글 추가
 
 1. `posts/<slug>.md`를 만든다. slug는 영문 소문자, 숫자, 하이픈만 쓴다.
