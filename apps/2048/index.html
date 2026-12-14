@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2048</title>
+  <meta name="description" content="같은 숫자 타일을 밀어 합쳐 2048을 만드는 퍼즐 게임">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a6158'/%3E%3Cpath d='M7 7h8v8H7zM17 17h8v8h-8z' fill='%23fff'/%3E%3Cpath d='M17 7h8v8h-8zM7 17h8v8H7z' fill='%2374c9bc'/%3E%3C/svg%3E">
+  <script>
+    // 첫 화면이 깜빡이지 않도록 블로그에서 고른 테마를 먼저 적용한다.
+    try {
+      const saved = localStorage.getItem('my-blog-theme');
+      if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <h1>2048</h1>
+
+    <div class="panel">
+      <dl class="scores">
+        <div><dt>점수</dt><dd id="score">0</dd></div>
+        <div><dt>최고 점수</dt><dd id="best">0</dd></div>
+      </dl>
+      <button id="new-game" type="button">새 게임</button>
+    </div>
+
+    <div class="board-wrap">
+      <div id="board" class="board" tabindex="0" role="application" aria-label="2048 게임판" aria-describedby="board-text">
+        <div id="cells" class="cells" aria-hidden="true"></div>
+        <div id="tiles" aria-hidden="true"></div>
+      </div>
+      <div id="notice" class="notice" role="group" aria-labelledby="notice-title" hidden>
+        <h2 id="notice-title"></h2>
+        <p id="notice-text"></p>
+        <div class="notice-buttons">
+          <button id="continue" class="primary" type="button">계속하기</button>
+          <button id="notice-new-game" type="button">새 게임</button>
+        </div>
+      </div>
+    </div>
+
+    <p id="board-text" class="visually-hidden"></p>
+    <p id="status" class="visually-hidden" role="status"></p>
+
+    <p class="help">방향키나 스와이프로 타일을 밀어 같은 숫자를 합치세요.</p>
+    <noscript><p class="help">이 게임을 하려면 JavaScript를 켜 주세요.</p></noscript>
+    <p class="back"><a href="../../index.html">블로그로 돌아가기</a></p>
+  </main>
+</body>
+</html>

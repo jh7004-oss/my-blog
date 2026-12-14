@@ -1,0 +1,217 @@
+/* 색상은 여기서만 정의한다. light-dark()의 첫 값은 라이트, 둘째 값은 다크 모드다. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #15181b);
+  --surface: light-dark(#f3f5f6, #20252a);
+  --text: light-dark(#1d2327, #dfe3e6);
+  --muted: light-dark(#5a656d, #9ba6ae);
+  --line: light-dark(#dce1e4, #333b42);
+  --accent: light-dark(#0a6158, #74c9bc);
+  --on-accent: light-dark(#ffffff, #15181b);
+  --board: light-dark(#cfd7da, #20252a);
+  --cell: light-dark(#dfe5e7, #2a3137);
+  --notice: light-dark(rgb(255 255 255 / 0.92), rgb(21 24 27 / 0.92));
+
+  /* 청록, 파랑, 보라 순서로 바뀌고 2048은 분홍으로 눈에 띄게 한다. */
+  --t2: light-dark(#ffffff, #414b53);
+  --t4: light-dark(#d3eee8, #2b5d56);
+  --t8: light-dark(#a0dccf, #1c7a6e);
+  --t16: light-dark(#5fc0b0, #4fb3a4);
+  --t32: light-dark(#0f7f73, #86d8ca);
+  --t64: light-dark(#0a5048, #c3f0e7);
+  --t128: light-dark(#2b74b3, #2c69a3);
+  --t256: light-dark(#1b4c80, #84b9ec);
+  --t512: light-dark(#7a63cc, #6b59bd);
+  --t1024: light-dark(#4b3596, #b9acf5);
+  --t2048: light-dark(#b52d60, #f48fb3);
+  --t4096: light-dark(#1d2327, #f3f5f6);
+  --ink-dark: #15181b;
+  --ink-light: #ffffff;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  padding: 1.5rem 1.25rem 2.5rem;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.7 system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+main { max-width: 28rem; margin: 0 auto; }
+
+a { color: var(--accent); text-underline-offset: 0.2em; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+h1 { margin: 0 0 0.75rem; font-size: 2rem; line-height: 1.3; }
+
+button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+button:hover { background: var(--surface); }
+button:focus-visible { border-radius: 6px; }
+
+.primary,
+.primary:hover { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 점수판 */
+.panel { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+.panel button { flex: none; }
+
+.scores { display: flex; flex: 1; gap: 1.25rem; min-width: 0; margin: 0; }
+.scores dt { color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
+.scores dd { margin: 0; font-size: 1.25rem; font-weight: 700; line-height: 1.4; font-variant-numeric: tabular-nums; }
+
+/* 게임판. 안쪽 크기는 모두 게임판 너비의 비율(cqi)로 정한다: 간격 2.4 × 5 + 칸 22 × 4 = 100 */
+.board-wrap {
+  --gap: 2.4cqi;
+  --cell-size: 22cqi;
+  position: relative;
+  width: min(100%, 28rem, 80dvh);
+  margin: 0 auto;
+  container-type: inline-size;
+}
+
+.board {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: var(--board);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.board:focus-visible { border-radius: 8px; }
+
+.cells {
+  position: absolute;
+  inset: var(--gap);
+  display: grid;
+  grid-template-columns: repeat(4, var(--cell-size));
+  grid-auto-rows: var(--cell-size);
+  gap: var(--gap);
+}
+.cells > * { border-radius: 6px; background: var(--cell); }
+
+.tile {
+  position: absolute;
+  top: var(--gap);
+  left: var(--gap);
+  z-index: 1;
+  width: var(--cell-size);
+  height: var(--cell-size);
+  transform: translate(calc(var(--col) * (100% + var(--gap))), calc(var(--row) * (100% + var(--gap))));
+  transition: transform 120ms ease-out;
+}
+.tile.absorbed { z-index: 0; }
+
+/* 이동(transform)과 확대 효과가 겹치지 않도록 확대는 안쪽 요소에 준다. */
+.face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--t4096);
+  color: light-dark(var(--ink-light), var(--ink-dark));
+  font-size: 10cqi;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.face[data-digits="3"] { font-size: 9cqi; }
+.face[data-digits="4"] { font-size: 7.5cqi; }
+.face[data-digits="5"] { font-size: 6cqi; }
+.face[data-digits="6"] { font-size: 5.2cqi; }
+
+.face[data-value="2"] { background: var(--t2); color: light-dark(var(--ink-dark), var(--ink-light)); }
+.face[data-value="4"] { background: var(--t4); color: light-dark(var(--ink-dark), var(--ink-light)); }
+.face[data-value="8"] { background: var(--t8); color: light-dark(var(--ink-dark), var(--ink-light)); }
+.face[data-value="16"] { background: var(--t16); color: var(--ink-dark); }
+.face[data-value="32"] { background: var(--t32); }
+.face[data-value="64"] { background: var(--t64); }
+.face[data-value="128"] { background: var(--t128); color: var(--ink-light); }
+.face[data-value="256"] { background: var(--t256); }
+.face[data-value="512"] { background: var(--t512); color: var(--ink-light); }
+.face[data-value="1024"] { background: var(--t1024); }
+.face[data-value="2048"] { background: var(--t2048); }
+
+.face.new { animation: appear 120ms ease-out; }
+.face.merged { animation: pop 150ms ease-out; }
+
+@keyframes appear { from { opacity: 0; transform: scale(0.5); } }
+@keyframes pop { 50% { transform: scale(1.1); } }
+
+/* 달성, 게임 오버 안내 */
+.notice {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  border-radius: 8px;
+  background: var(--notice);
+  text-align: center;
+  touch-action: none;
+}
+.notice h2 { margin: 0; font-size: 1.75rem; line-height: 1.4; }
+.notice p { margin: 0.25rem 0 1.25rem; }
+.notice-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+
+/* 높이가 낮은 화면에서는 게임판이 작아져 안내가 밖으로 넘치므로 촘촘하게 줄인다. */
+@container (max-width: 15rem) {
+  .notice { padding: 0.5rem; }
+  .notice h2 { font-size: 1.25rem; }
+  .notice p { margin: 0 0 0.5rem; font-size: 0.875rem; line-height: 1.5; }
+  .notice-buttons { gap: 0.5rem; }
+}
+
+.help { margin: 1rem 0 0; color: var(--muted); font-size: 0.9375rem; }
+.back { margin: 1.5rem 0 0; }
+.back a { display: inline-block; padding: 0.5rem 0; }
+
+@media (min-width: 640px) {
+  body { padding-top: 2.5rem; }
+  h1 { font-size: 2.25rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile { transition: none; }
+  .face.new,
+  .face.merged { animation: none; }
+}
