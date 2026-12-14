@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>픽셀 아트</title>
+  <meta name="description" content="16×16 격자에 도트를 찍어 그림을 그리고 PNG로 저장하는 에디터">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a6158'/%3E%3Cpath d='M8 8h4v4h8V8h4v4h4v4h-4v4h-4v4h-8v-4H8v-4H4v-4h4z' fill='%23fff'/%3E%3C/svg%3E">
+  <script>
+    // 첫 화면이 깜빡이지 않도록 블로그에서 고른 테마를 먼저 적용한다.
+    try {
+      const saved = localStorage.getItem('my-blog-theme');
+      if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <h1>픽셀 아트</h1>
+
+    <div id="board" class="board" tabindex="0" role="application" aria-label="16×16 그림판" aria-describedby="help">
+      <div id="cells" class="cells" aria-hidden="true"></div>
+      <div id="cursor" class="cursor" aria-hidden="true" hidden></div>
+    </div>
+    <p id="cell-status" class="visually-hidden" role="status"></p>
+
+    <p id="selected" class="selected">선택: 검정</p>
+    <div class="tools">
+      <fieldset id="colors">
+        <legend class="visually-hidden">색과 지우개</legend>
+        <div id="palette" class="palette"></div>
+        <label class="button">
+          <input class="visually-hidden" type="radio" name="color" value="eraser" autocomplete="off">지우개
+        </label>
+      </fieldset>
+      <button id="undo" class="button" type="button">되돌리기</button>
+      <button id="clear" class="button" type="button">전체 지우기</button>
+      <button id="save" class="button primary" type="button">PNG 저장</button>
+    </div>
+    <p id="save-warning" class="save-warning" role="status"></p>
+    <p id="notice" class="notice" role="status"></p>
+
+    <p id="help" class="help">칸을 누르거나 끌어서 그리세요. 키보드로는 방향키로 옮기고 Space나 Enter로 칠하며, Ctrl+Z로 되돌립니다.</p>
+    <noscript><p class="help">그림을 그리려면 JavaScript를 켜 주세요.</p></noscript>
+    <p class="back"><a href="../../index.html">블로그로 돌아가기</a></p>
+  </main>
+
+  <dialog id="result" aria-labelledby="result-title" aria-describedby="result-text">
+    <h2 id="result-title">PNG를 만들었습니다</h2>
+    <img id="result-image" alt="완성한 픽셀 아트" width="512" height="512">
+    <p id="result-text">다운로드한 파일을 확인해 주세요. 파일이 없거나 사진첩에 넣으려면 그림을 길게 누르거나 마우스 오른쪽 버튼으로 눌러 저장하세요.</p>
+    <form method="dialog"><button class="button primary">닫기</button></form>
+  </dialog>
+</body>
+</html>

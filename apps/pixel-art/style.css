@@ -1,0 +1,201 @@
+/* 화면 색상은 여기서만 정의한다. light-dark()의 첫 값은 라이트, 둘째 값은 다크 모드다.
+   그림에 쓰는 16색은 art.js의 PALETTE에 있다. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #15181b);
+  --surface: light-dark(#f3f5f6, #20252a);
+  --text: light-dark(#1d2327, #dfe3e6);
+  --muted: light-dark(#5a656d, #9ba6ae);
+  --line: light-dark(#dce1e4, #333b42);
+  --accent: light-dark(#0a6158, #74c9bc);
+  --on-accent: light-dark(#ffffff, #15181b);
+  --empty-a: light-dark(#eaeef0, #262c32);
+  --empty-b: light-dark(#d3dadd, #363f46);
+  --checker: conic-gradient(var(--empty-a) 25%, var(--empty-b) 0 50%, var(--empty-a) 0 75%, var(--empty-b) 0);
+
+  /* 어떤 색의 칸 위에서도 보여야 하므로 테마와 무관하다. */
+  --grid-line: rgb(128 128 128 / 0.4);
+  --cursor-in: #ffffff;
+  --cursor-out: #15181b;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* 좌우 여백이 20px을 넘으면 360px 화면에서 한 칸이 20px보다 작아진다. */
+body {
+  margin: 0;
+  padding: 1.5rem min(1.25rem, 20px) 2.5rem;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.7 system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+main { max-width: 28rem; margin: 0 auto; }
+
+a { color: var(--accent); text-underline-offset: 0.2em; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+h1 { margin: 0 0 0.75rem; font-size: 2rem; line-height: 1.3; }
+
+.button {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.button:hover { background: var(--surface); }
+.button:focus-visible { border-radius: 6px; }
+
+.primary,
+.primary:hover { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 격자. 좌표 계산과 맞도록 테두리와 안쪽 여백을 두지 않고, 칸이 정수 픽셀이 되게 너비를 16px 배수로 내린다. */
+.board {
+  position: relative;
+  width: min(100%, 28rem, 70dvh);
+  width: round(down, min(100%, 28rem, 70dvh), 16px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  background: var(--checker) 0 0 / 6.25% 6.25%;
+  box-shadow: 0 0 0 1px var(--muted);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.board:focus-visible { border-radius: 0; }
+
+.cells {
+  display: grid;
+  grid-template: repeat(16, 1fr) / repeat(16, 1fr);
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 격자선 */
+.board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px) 0 0 / 6.25% 100%,
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px) 0 0 / 100% 6.25%;
+  pointer-events: none;
+}
+
+.cursor {
+  position: absolute;
+  top: calc(var(--row, 0) * 6.25%);
+  left: calc(var(--col, 0) * 6.25%);
+  z-index: 1;
+  width: 6.25%;
+  height: 6.25%;
+  box-shadow: 0 0 0 2px var(--cursor-in), 0 0 0 4px var(--cursor-out);
+  pointer-events: none;
+}
+
+/* 팔레트와 버튼 */
+.selected { margin: 0.75rem 0 0.5rem; font-size: 0.9375rem; line-height: 1.5; }
+
+.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem 0.5rem; }
+/* 지우개는 색과 같은 묶음이지만 다른 버튼과 한 줄에 놓는다. */
+.tools fieldset { display: contents; }
+.tools .button { padding: 0 0.5rem; }
+.tools .primary { grid-column: 1 / -1; }
+
+.palette { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(8, 1fr); gap: 6px; min-height: calc(5.5rem + 6px); }
+.palette input {
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.palette input:checked { outline: 2px solid var(--text); outline-offset: 2px; }
+.palette input:focus-visible { border-radius: 6px; outline: 4px solid var(--accent); outline-offset: 1px; }
+
+.button:has(:checked) { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); font-weight: 700; }
+.button:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* 고대비 모드는 배경색을 지우므로, 그림과 팔레트만 원래 색을 지킨다. */
+.board,
+.palette input,
+dialog img { forced-color-adjust: none; }
+@media (forced-colors: active) {
+  .board:focus-visible,
+  .palette input:checked,
+  .palette input:focus-visible { outline-color: CanvasText; }
+}
+
+/* 안내. 알림이 두 줄이 되어도 아래 내용이 밀리지 않게 자리를 잡아 둔다. */
+.notice { min-height: 3em; margin: 0.75rem 0 0; font-size: 0.9375rem; line-height: 1.5; }
+.save-warning { margin: 0; font-size: 0.9375rem; line-height: 1.5; }
+.save-warning:not(:empty) { margin-top: 0.75rem; padding: 0.5rem 0.75rem; border-radius: 6px; background: var(--surface); }
+.help { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.9375rem; }
+.back { margin: 1.5rem 0 0; }
+.back a { display: inline-block; padding: 0.5rem 0; }
+
+/* 저장 창 */
+dialog {
+  width: min(24rem, 100% - 2rem);
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+dialog h2 { margin: 0 0 0.75rem; font-size: 1.25rem; line-height: 1.4; }
+dialog img {
+  display: block;
+  width: min(100%, 16rem, 45dvh);
+  height: auto;
+  margin: 0 auto;
+  background: var(--checker) 0 0 / 6.25% 6.25%;
+  image-rendering: pixelated;
+}
+dialog p { margin: 0.75rem 0 1rem; font-size: 0.9375rem; }
+dialog .button { width: 100%; }
+
+@media (min-width: 640px) {
+  body { padding-top: 2.5rem; }
+  h1 { font-size: 2.25rem; }
+}
