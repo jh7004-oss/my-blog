@@ -1,0 +1,226 @@
+/* 색상은 여기서만 정의한다. light-dark()의 첫 값은 라이트, 둘째 값은 다크 모드다. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #15181b);
+  --surface: light-dark(#f3f5f6, #20252a);
+  --text: light-dark(#1d2327, #dfe3e6);
+  --muted: light-dark(#5a656d, #9ba6ae);
+  --line: light-dark(#dce1e4, #333b42);
+  --link: light-dark(#0a6158, #74c9bc);
+
+  /* 벽돌 */
+  --brick-r: light-dark(#cf3a52, #f07f8f);
+  --brick-y: light-dark(#a87400, #e3b341);
+  --brick-g: light-dark(#2f8a45, #5fbf77);
+  --brick-b: light-dark(#2b74b3, #74aef0);
+  --brick-n: light-dark(#8a5a34, #c39a76);
+
+  --font: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  padding: 0.75rem 1.25rem 0.5rem;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.7 var(--font);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+main { display: grid; gap: 0.5rem; max-width: 28rem; margin: 0 auto; }
+
+a { color: var(--link); text-underline-offset: 0.2em; }
+
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 2px; }
+
+button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:hover { background: var(--surface); }
+button:focus-visible { border-radius: 6px; }
+button:disabled { background: none; color: var(--muted); cursor: default; }
+
+.primary,
+.primary:hover { border-color: var(--link); background: var(--link); color: var(--bg); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 제목과 점수판 */
+.top { display: flex; align-items: center; justify-content: space-between; }
+h1 { margin: 0; font-size: 1.25rem; line-height: 1.7; }
+
+.scores { display: flex; justify-content: space-between; margin: 0; }
+.scores dt { color: var(--muted); font-size: 0.8125rem; line-height: 1.3; }
+.scores dd { margin: 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+
+/* 게임판. 16rem은 게임판을 뺀 나머지의 높이다. 한 화면에 다 들어오게 너비를 높이에 맞춘다. */
+.board-wrap {
+  position: relative;
+  width: min(100%, 28rem, (100dvh - 16rem) * 0.8);
+  aspect-ratio: 4 / 5;
+  margin: 0 auto;
+  container-type: inline-size;
+}
+
+.board {
+  height: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.board:focus-visible { border-radius: 8px; }
+
+.board,
+.pad {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 누른 벽돌이 깨져 사라지면 그 손가락의 움직임을 받지 못하므로, 게임판이 대신 받는다. */
+#field { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+.brick-r { fill: var(--brick-r); }
+.brick-y { fill: var(--brick-y); }
+.brick-g { fill: var(--brick-g); }
+.brick-b { fill: var(--brick-b); }
+.brick-n { fill: var(--brick-n); }
+.inner { fill: none; stroke: var(--surface); stroke-width: 2; }
+
+.ball { fill: var(--text); }
+.paddle { fill: var(--link); }
+.wide-left { fill: var(--surface); }
+
+.icon { fill: var(--surface); stroke: var(--link); stroke-width: 2; }
+.icon path { fill: none; }
+.icon .dots { stroke-width: 3.6; stroke-linecap: round; }
+
+.message {
+  position: absolute;
+  inset: 62% 0 auto;
+  margin: 0;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+/* 시작, 일시 정지, 끝 안내 */
+.notice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: center;
+  touch-action: none;
+}
+.notice h2 { margin: 0; font-size: 1.25rem; line-height: 1.4; }
+.notice p { margin: 0; text-wrap: balance; }
+.notice ul { margin: 0; padding: 0; list-style: none; text-align: left; }
+.notice li { display: flex; align-items: center; gap: 0.5rem; }
+.notice svg { flex: none; width: 28px; height: 16px; }
+.notice-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+
+@container (max-width: 15rem) {
+  .message { font-size: 0.8125rem; }
+  .notice { gap: 0.375rem; padding: 0.25rem; font-size: 0.8125rem; line-height: 1.4; }
+  .notice h2 { font-size: 1.0625rem; }
+  .notice button { padding: 0 0.5rem; font-size: 0.8125rem; }
+}
+
+/* 안내 칸 */
+.pad {
+  min-height: 4.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.pad p { margin: 0; }
+.for-touch { display: none; }
+@media (pointer: coarse) {
+  .for-touch { display: block; }
+  .for-mouse { display: none; }
+}
+
+.back { margin: 0; }
+.back a { display: inline-block; padding: 0.375rem 0; }
+
+/* 가로로 눕힌 휴대폰: 점수판, 게임판, 안내 칸을 나란히 놓는다. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body { padding: 0.75rem 1rem; }
+  main {
+    grid-template: auto auto 1fr / minmax(7.5rem, 1fr) auto minmax(7.5rem, 1fr);
+    column-gap: 1rem;
+    max-width: 60rem;
+    height: calc(100dvh - 1.5rem);
+  }
+  .top { flex-wrap: wrap; gap: 0.25rem; }
+  .scores { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; }
+  /* 19rem은 게임판을 뺀 나머지의 최소 너비다. 정사각형에 가까운 작은 창에서 안내 칸이 화면 밖으로 밀리지 않게 한다. */
+  .board-wrap {
+    grid-area: 1 / 2 / 4 / 3;
+    width: auto;
+    height: min(100dvh - 1.5rem, max(15rem, (100vw - 19rem) * 1.25));
+  }
+  .pad { grid-area: 1 / 3 / 4 / 4; }
+  .back { grid-area: 3 / 1; }
+}
+
+/* 고대비 모드는 SVG의 fill과 stroke를 바꾸지 않으므로 시스템 색을 직접 고른다. */
+@media (forced-colors: active) {
+  :root {
+    --surface: Canvas;
+    --text: CanvasText;
+    --link: Highlight;
+    --brick-r: CanvasText;
+    --brick-y: CanvasText;
+    --brick-g: CanvasText;
+    --brick-b: CanvasText;
+    --brick-n: CanvasText;
+  }
+}

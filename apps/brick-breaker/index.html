@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <script>
+    // Vercel은 주소 끝에 /가 없어도 이 페이지를 보여 주지만, 그러면 상대 경로가 어긋난다.
+    if (location.pathname.endsWith('/brick-breaker')) {
+      location.replace(`${location.pathname}/${location.search}${location.hash}`);
+    }
+    // 첫 화면이 깜빡이지 않도록 블로그에서 고른 테마를 먼저 적용한다.
+    try {
+      const saved = localStorage.getItem('my-blog-theme');
+      if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+    } catch {}
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>벽돌깨기</title>
+  <meta name="description" content="막대로 공을 튕겨 그림 모양 벽돌을 깨는 10스테이지 게임">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a6158'/%3E%3Cpath d='M6 7h9v5H6zM17 7h9v5h-9z' fill='%2374c9bc'/%3E%3Ccircle cx='16' cy='18' r='3' fill='%23fff'/%3E%3Cpath d='M8 23h16v3H8z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <div class="top">
+      <h1>벽돌깨기</h1>
+      <button id="pause" type="button" disabled>일시 정지</button>
+    </div>
+
+    <dl class="scores">
+      <div><dt>점수</dt><dd id="score">0</dd></div>
+      <div><dt>최고 점수</dt><dd id="best">0</dd></div>
+      <div><dt>스테이지</dt><dd id="stage">1/10</dd></div>
+      <div><dt>목숨</dt><dd id="lives">3</dd></div>
+    </dl>
+
+    <div class="board-wrap">
+      <div id="board" class="board" tabindex="0" role="application" aria-label="벽돌깨기 게임판" aria-describedby="help">
+        <svg id="field" viewBox="0 0 320 400" aria-hidden="true">
+          <defs>
+            <g id="icon-wide" class="icon">
+              <rect x="-13" y="-7" width="26" height="14" rx="7"/>
+              <path d="M-8 0H8M-5-3-8 0-5 3M5-3 8 0 5 3"/>
+            </g>
+            <g id="icon-multi" class="icon">
+              <circle r="7"/>
+              <path class="dots" d="M0-3h0M-2.8 2h0M2.8 2h0"/>
+            </g>
+          </defs>
+          <g id="bricks"></g>
+          <g id="items"></g>
+          <rect id="paddle" class="paddle" y="368" height="10" rx="5"/>
+          <rect id="wide-left" class="wide-left" y="371.5" height="3" rx="1.5"/>
+          <g id="balls"></g>
+        </svg>
+        <p id="message" class="message" aria-hidden="true"></p>
+      </div>
+      <div id="notice" class="notice" role="group" aria-labelledby="notice-title" hidden>
+        <h2 id="notice-title"></h2>
+        <p id="notice-text"></p>
+        <ul id="notice-items">
+          <li><svg viewBox="-14 -8 28 16" aria-hidden="true"><use href="#icon-wide"/></svg>막대가 12초 동안 길어집니다</li>
+          <li><svg viewBox="-14 -8 28 16" aria-hidden="true"><use href="#icon-multi"/></svg>공이 3개가 됩니다</li>
+        </ul>
+        <div class="notice-buttons">
+          <button id="notice-first" class="primary" type="button"></button>
+          <button id="notice-restart" type="button">처음부터</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="help" class="pad">
+      <p class="for-touch">이 칸이나 게임판을 누르면 공이 나가고, 누른 채 좌우로 끌면 막대가 움직입니다. 공을 받아 벽돌을 모두 깨세요.</p>
+      <p class="for-mouse">마우스나 ← → 키로 막대를 움직여 벽돌을 모두 깨세요. 클릭하거나 스페이스를 누르면 공이 나가고, P를 누르면 멈춥니다.</p>
+      <noscript><p>이 게임을 하려면 JavaScript를 켜 주세요.</p></noscript>
+    </div>
+
+    <p id="status" class="visually-hidden" role="status"></p>
+    <p class="back"><a href="../../index.html">블로그로 돌아가기</a></p>
+  </main>
+</body>
+</html>
