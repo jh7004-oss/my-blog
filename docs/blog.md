@@ -25,9 +25,11 @@ posts/index.json    글 slug 목록
 posts/<slug>.md     글 본문
 images/             글에 쓰는 이미지, 파비콘
 tests/              Node.js 내장 테스트 (설치할 패키지 없음)
+apps/write/         글쓰기 페이지와 서버 코드 (블로그 주인만 로그인)
+api/write/          글쓰기 페이지의 Vercel 함수. apps/write/server/를 연결만 한다
 ```
 
-블로그 이름은 `index.html`과 `post.html`의 `<title>`과 `.site-title`에 있다. 바꿀 때는 두 파일을 모두 고친다.
+블로그 이름은 `index.html`, `post.html`, `apps/write/index.html`의 `<title>`과 `.site-title`에 있다. 바꿀 때는 세 파일을 모두 고친다.
 
 ## 실행
 
@@ -41,9 +43,17 @@ npx http-server -c-1
 
 ## 배포
 
-`main`에 push하면 GitHub Pages(https://jh7004-oss.github.io/my-blog/)에 반영된다. `.nojekyll`을 지우지 않는다. 없으면 GitHub가 front matter가 있는 `.md`를 HTML로 바꿔 버려 글을 불러올 수 없다.
+`main`에 push하면 Vercel(https://jhri-blog.vercel.app)과 GitHub Pages(https://jh7004-oss.github.io/my-blog/)에 모두 반영된다. 글쓰기 페이지는 서버 기능이 필요해 Vercel 주소에서만 된다.
+
+글쓰기 페이지는 Vercel 환경 변수 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`을 쓴다. 값을 저장소에 적지 않는다. 바꾸면 Vercel에서 다시 배포해야 적용된다. Vercel 주소, 저장소, 주인 계정이 바뀌면 `apps/write/server/handlers.mjs`의 `CONFIG`와 `apps/write/app.js`의 `BLOG_ORIGIN`, `apps/write/index.html`의 안내 주소도 고친다.
+
+`.nojekyll`을 지우지 않는다. 없으면 GitHub가 front matter가 있는 `.md`를 HTML로 바꿔 버려 글을 불러올 수 없다.
 
 ## 글 추가
+
+글쓰기 페이지(https://jhri-blog.vercel.app/apps/write/)에서 올리면 아래 두 단계가 한 커밋으로 처리된다. 이 커밋은 GitHub에 바로 생기므로, PC에서 작업하기 전에 `git pull`로 먼저 받아 온다.
+
+직접 추가할 때:
 
 1. `posts/<slug>.md`를 만든다. slug는 영문 소문자, 숫자, 하이픈만 쓴다.
 2. `posts/index.json` 배열에 slug를 추가한다. 브라우저는 폴더 안의 파일 목록을 읽을 수 없으므로, 빠뜨리면 목록에 나오지 않는다.
@@ -94,3 +104,4 @@ tags: 일상, 개발
 - 목록과 상세 페이지를 브라우저에서 열어 콘솔 오류가 없는지 확인한다.
 - 화면을 바꿨다면 라이트/다크 모드와 360px/데스크톱 너비를 모두 확인한다.
 - 파서를 바꿨다면 `tests/markdown.test.mjs`에 해당 사례를 추가한다.
+- `css/style.css`, `js/theme.js`, `js/markdown.js`는 글쓰기 페이지도 불러온다. 바꿨다면 `node apps/write/dev/server.mjs`를 켜고 `http://localhost:8787/apps/write/`도 확인한다. 이 서버는 가짜 GitHub를 쓰므로 실제 글이 올라가지 않는다.

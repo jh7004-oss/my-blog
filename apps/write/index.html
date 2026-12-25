@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>글쓰기 | JHRI Blog</title>
+  <meta name="description" content="블로그 주인이 글을 써서 올리는 페이지">
+  <link rel="icon" href="../../images/favicon.svg" type="image/svg+xml">
+  <script>
+    // Vercel은 주소 끝에 /가 없어도 이 페이지를 보여 주지만, 그러면 상대 경로가 어긋나 화면이 비어 보인다.
+    if (location.pathname.endsWith('/write')) location.replace(`${location.pathname}/${location.hash}`);
+  </script>
+  <script>
+    // 첫 화면이 깜빡이지 않도록 저장된 테마를 먼저 적용한다.
+    try {
+      const saved = localStorage.getItem('my-blog-theme');
+      if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="../../js/theme.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<!-- 미리보기의 소제목에는 소문자로만 된 id가 붙는다. 겹치지 않도록 이 화면의 id에는 대문자를 넣는다. -->
+<body>
+  <header class="site-header">
+    <a class="site-title" href="../../index.html">JHRI Blog</a>
+    <button class="theme-toggle" type="button" hidden></button>
+  </header>
+
+  <main>
+    <h1 class="page-title">글쓰기</h1>
+
+    <section id="otherAddress" hidden>
+      <p>글쓰기는 아래 주소에서만 됩니다.</p>
+      <p><a href="https://jhri-blog.vercel.app/apps/write/">https://jhri-blog.vercel.app/apps/write/</a></p>
+    </section>
+
+    <section id="signedOut" hidden>
+      <p>블로그 주인만 글을 올릴 수 있습니다.</p>
+      <p id="draftNote" hidden>이 기기에 쓰던 글이 있습니다. 로그인하면 이어서 쓸 수 있습니다.</p>
+    </section>
+
+    <section id="postEditor" hidden>
+      <p class="help">제목과 본문을 쓰고 올리기를 누르세요. 쓰는 동안 이 기기에 자동으로 저장됩니다. 올린 글은 누구나 볼 수 있고, 이 페이지에서는 고치거나 지울 수 없습니다.</p>
+      <details class="help">
+        <summary>글 꾸미는 방법</summary>
+        <p>빈 줄을 넣으면 문단이 나뉩니다. <code>## 소제목</code>, <code>**굵게**</code>, <code>- 목록</code>, <code>&gt; 인용</code>, <code>[글자](https://주소)</code>를 쓸 수 있습니다.</p>
+      </details>
+
+      <label class="field-label" for="postTitle">제목</label>
+      <input id="postTitle" class="field" type="text" autocomplete="off" aria-describedby="noticeText">
+
+      <label class="field-label" for="postBody">본문</label>
+      <textarea id="postBody" class="field" autocomplete="off" aria-describedby="noticeText"></textarea>
+      <div id="bodyPreview" class="preview post-body" role="region" aria-label="본문 미리보기" hidden></div>
+
+      <p id="draftStatus" class="draft-status"></p>
+      <p id="saveWarning" class="save-warning" role="status"></p>
+      <div class="actions">
+        <button id="previewButton" class="button" type="button">미리보기</button>
+        <button id="publishButton" class="button primary" type="button">올리기</button>
+      </div>
+    </section>
+
+    <p id="noticeText" class="notice" role="status"></p>
+
+    <form id="loginForm" action="../../api/write/login" hidden>
+      <button id="loginButton" class="button primary">GitHub로 로그인</button>
+    </form>
+    <button id="logoutButton" class="button" type="button" hidden>로그아웃</button>
+
+    <noscript><p>글을 쓰려면 JavaScript를 켜 주세요.</p></noscript>
+    <p class="back"><a href="../../index.html">글 목록으로</a></p>
+  </main>
+
+  <dialog id="confirmDialog" aria-labelledby="confirmHeading" aria-describedby="confirmTitle">
+    <h2 id="confirmHeading">이 글을 공개할까요?</h2>
+    <p id="confirmTitle" class="confirm-title"></p>
+    <div class="actions">
+      <button id="cancelButton" class="button" type="button">취소</button>
+      <button id="confirmButton" class="button primary" type="button">공개하기</button>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,85 @@
+/* 글쓰기 화면에만 필요한 모양. 색과 나머지 모양은 블로그의 css/style.css를 따른다. */
+
+.help { margin: 0 0 1rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.7; }
+.help summary { width: fit-content; min-height: 2.75rem; padding: 0.5rem 0; cursor: pointer; }
+.help p { margin: 0.25rem 0 0; }
+.help code { padding: 0.15em 0.35em; border-radius: 4px; background: var(--surface); color: var(--text); font-family: var(--mono); font-size: 0.875em; }
+
+/* 입력 칸. 글자가 16px보다 작으면 아이폰이 화면을 확대한다. */
+.field-label { display: block; width: fit-content; margin: 1rem 0 0.375rem; font-weight: 700; }
+.field {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  word-break: inherit;
+  overflow-wrap: inherit;
+}
+.field:focus-visible { border-radius: 6px; outline-offset: 1px; }
+.field:read-only { background: var(--surface); }
+.field[aria-invalid="true"] { border: 2px solid var(--text); }
+textarea.field { min-height: max(40dvh, 12rem); padding-block: 0.75rem; line-height: 1.75; resize: vertical; }
+
+.preview { min-height: max(40dvh, 12rem); padding: 0.75rem; border: 1px solid var(--line); border-radius: 6px; }
+.preview:empty::before { content: "아직 쓴 본문이 없습니다."; color: var(--muted); }
+
+.draft-status { min-height: 1.5em; margin: 0.375rem 0 0; color: var(--muted); font-size: 0.875rem; line-height: 1.5; }
+.save-warning { margin: 0; font-size: 0.9375rem; line-height: 1.6; }
+.save-warning:not(:empty) { margin-top: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+
+/* 버튼 */
+.actions { display: flex; gap: 0.5rem; margin: 0.75rem 0 0; }
+.actions .button { flex: 1; }
+
+.button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.button:hover { background: var(--surface); }
+.button:focus-visible { border-radius: 6px; }
+
+.primary,
+.primary:hover { border-color: var(--link); background: var(--link); color: var(--bg); }
+
+.button:disabled { border-style: dashed; border-color: var(--muted); background: var(--surface); color: var(--muted); cursor: default; }
+
+.notice { min-height: 1.6em; margin: 1rem 0; line-height: 1.6; }
+
+/* 확인 창 */
+dialog {
+  width: min(24rem, 100% - 2rem);
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+dialog h2 { margin: 0 0 0.75rem; font-size: 1.25rem; }
+.confirm-title { margin: 0 0 1.25rem; }
+
+/* 고대비 모드는 배경색을 지우므로 테두리와 굵기로 구분한다. */
+@media (forced-colors: active) {
+  .primary { border-width: 3px; font-weight: 700; }
+  .button:disabled { border-color: GrayText; color: GrayText; }
+  .field:read-only { border-style: dashed; }
+}
+
+@media (min-width: 640px) {
+  .actions { justify-content: flex-end; }
+  .actions .button { flex: none; min-width: 8rem; }
+}
