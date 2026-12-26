@@ -18,3 +18,14 @@ export function parseDraft(text) {
     return null;
   }
 }
+
+// 고치던 글을 읽는다. 읽을 수 없는 값이면 null을 돌려준다.
+export function parseEditDraft(text) {
+  try {
+    const { slug, version, publishedTitle, title, body } = JSON.parse(text);
+    const draft = { slug, version, publishedTitle, title, body };
+    return Object.values(draft).every((value) => typeof value === 'string') ? draft : null;
+  } catch {
+    return null;
+  }
+}

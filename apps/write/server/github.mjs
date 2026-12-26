@@ -1,9 +1,13 @@
 // GitHub 요청. 오류에는 GitHub의 원래 응답이나 토큰을 담지 않는다.
 
-import { PostError, addSlug, buildPost, parseIndex } from './post.mjs';
+import { createHash } from 'node:crypto';
+import { PostError, addSlug, buildPost, editPost, parseIndex, removeSlug, splitPost } from './post.mjs';
 
 const TIMEOUT_MS = 10_000;
 const MAX_ATTEMPTS = 3;
+const LIST_BATCH = 20; // GitHub는 동시 요청을 100개까지 받는다.
+const INDEX_PATH = 'posts/index.json';
+const FILE = { mode: '100644', type: 'blob' };
 
 export class GitHubError extends Error {
   // status가 null이면 응답을 받지 못했거나 읽을 수 없었다는 뜻이다.
@@ -87,7 +91,7 @@ export async function revokeToken({ fetch, config, clientId, clientSecret, token
   }
 }
 
-// 글 올리기
+// 글
 
 export function createApi({ fetch, config, token }) {
   const request = (method, path, body, accept = API_HEADERS.Accept, read = 'json') =>
@@ -111,40 +115,31 @@ export function createApi({ fetch, config, token }) {
   };
 }
 
-async function isSamePost(api, path, commit, content) {
+const postPath = (slug) => `posts/${slug}.md`;
+const versionOf = (text) => createHash('sha256').update(text).digest('hex');
+const readLatestCommit = async (api) => (await api.request('GET', `git/ref/heads/${api.branch}`)).object.sha;
+
+// 커밋은 이미 읽었으므로 여기서 난 404는 권한 문제가 아니라 파일이 없다는 뜻이다. 없으면 null을 돌려준다.
+async function readPostFile(api, slug, commit) {
   try {
-    return (await api.readFile(path, commit)) === content;
+    return await api.readFile(postPath(slug), commit);
   } catch (error) {
-    if (error.status === 404) return false;
+    if (error.status === 404) return null;
     throw error;
   }
 }
 
-// 새 글과 목록을 한 커밋에 담는다. 같은 글을 다시 보내면 새로 올리지 않고 성공으로 끝낸다.
-export async function publishPost({ api, slug, title, body }) {
-  const path = `posts/${slug}.md`;
-  const content = buildPost({ slug, title, body });
-
+// decide(parent)가 돌려준 트리 항목을 한 커밋으로 올리고 true, null이면 커밋하지 않고 false를 돌려준다.
+async function commitChanges({ api, message, decide }) {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const parent = (await api.request('GET', `git/ref/heads/${api.branch}`)).object.sha;
+    const parent = await readLatestCommit(api);
     const baseTree = (await api.request('GET', `git/commits/${parent}`)).tree.sha;
-    const indexText = await api.readFile('posts/index.json', parent);
+    const changes = await decide(parent);
+    if (changes === null) return false;
 
-    if (parseIndex(indexText).includes(slug)) {
-      if (await isSamePost(api, path, parent, content)) return;
-      throw new PostError('slug_taken');
-    }
-
-    const file = { mode: '100644', type: 'blob' };
-    const tree = await api.request('POST', 'git/trees', {
-      base_tree: baseTree,
-      tree: [
-        { ...file, path, content },
-        { ...file, path: 'posts/index.json', content: addSlug(indexText, slug) },
-      ],
-    });
+    const tree = await api.request('POST', 'git/trees', { base_tree: baseTree, tree: changes });
     const commit = await api.request('POST', 'git/commits', {
-      message: `글 추가: ${slug}`,
+      message,
       tree: tree.sha,
       parents: [parent],
       author: api.author,
@@ -153,11 +148,94 @@ export async function publishPost({ api, slug, title, body }) {
 
     try {
       await api.request('PATCH', `git/refs/heads/${api.branch}`, { sha: commit.sha, force: false });
-      return;
+      return true;
     } catch (error) {
       // 그 사이 다른 커밋이 생겼다. 최신 상태에서 다시 만든다.
       if (error.status !== 409 && error.status !== 422) throw error;
     }
   }
   throw new PostError('conflict');
+}
+
+// 새 글과 목록을 한 커밋에 담는다. 같은 글을 다시 보내면 새로 올리지 않고 성공으로 끝낸다.
+export async function publishPost({ api, slug, title, body }) {
+  const content = buildPost({ slug, title, body });
+  await commitChanges({
+    api,
+    message: `글 추가: ${slug}`,
+    async decide(parent) {
+      const indexText = await api.readFile(INDEX_PATH, parent);
+      if (parseIndex(indexText).includes(slug)) {
+        if ((await readPostFile(api, slug, parent)) === content) return null;
+        throw new PostError('slug_taken');
+      }
+      return [
+        { ...FILE, path: postPath(slug), content },
+        { ...FILE, path: INDEX_PATH, content: addSlug(indexText, slug) },
+      ];
+    },
+  });
+}
+
+function headOf(text) {
+  try {
+    return splitPost(text).head;
+  } catch {
+    return null;
+  }
+}
+
+// 파일이 없거나 형식이 틀린 글은 head가 null이다.
+export async function listPosts({ api }) {
+  const commit = await readLatestCommit(api);
+  const slugs = parseIndex(await api.readFile(INDEX_PATH, commit));
+  const posts = [];
+  for (let start = 0; start < slugs.length; start += LIST_BATCH) {
+    posts.push(...await Promise.all(slugs.slice(start, start + LIST_BATCH).map(async (slug) => {
+      const text = await readPostFile(api, slug, commit);
+      return { slug, head: text === null ? null : headOf(text) };
+    })));
+  }
+  return posts;
+}
+
+export async function readPost({ api, slug }) {
+  const text = await readPostFile(api, slug, await readLatestCommit(api));
+  if (text === null) throw new PostError('gone');
+  return { slug, text, version: versionOf(text) };
+}
+
+export function updatePost({ api, slug, version, title, body }) {
+  return commitChanges({
+    api,
+    message: `글 수정: ${slug}`,
+    async decide(parent) {
+      const text = await readPostFile(api, slug, parent);
+      if (text === null) throw new PostError('gone');
+      const content = editPost(text, { title, body });
+      // 버전보다 먼저 확인해야, 응답을 잃은 뒤 같은 내용을 다시 보냈을 때 성공으로 끝난다.
+      if (content === null) return null;
+      if (versionOf(text) !== version) throw new PostError('changed');
+      return [{ ...FILE, path: postPath(slug), content }];
+    },
+  });
+}
+
+export function removePost({ api, slug, version }) {
+  return commitChanges({
+    api,
+    message: `글 삭제: ${slug}`,
+    async decide(parent) {
+      const text = await readPostFile(api, slug, parent);
+      const indexText = await api.readFile(INDEX_PATH, parent);
+      const isListed = parseIndex(indexText).includes(slug);
+      if (text === null && !isListed) return null;
+      if (text !== null && versionOf(text) !== version) throw new PostError('changed');
+      // 없는 파일을 지우려고 하면 GitHub가 오류를 내므로 있는 것만 담는다.
+      return [
+        ...(text === null ? [] : [{ ...FILE, path: postPath(slug), sha: null }]),
+        ...(isListed ? [{ ...FILE, path: INDEX_PATH, content: removeSlug(indexText, slug) }] : []),
+      ];
+    },
+  });
 }

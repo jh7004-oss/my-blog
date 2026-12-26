@@ -1,15 +1,17 @@
 // 확인용 로컬 서버: node apps/write/dev/server.mjs [포트]
-// 로그인과 올리기를 메모리의 가짜 GitHub로 처리한다. 실제 GitHub나 Vercel에는 아무 요청도 보내지 않는다.
+// 로그인과 글 올리기, 고치기, 지우기를 메모리의 가짜 GitHub로 처리한다. 실제 GitHub나 Vercel에는 아무 요청도 보내지 않는다.
 
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { CONFIG, createHandlers } from '../server/handlers.mjs';
+import { removeSlug } from '../server/post.mjs';
 
 const ROOT = new URL('../../../', import.meta.url);
 const PUBLISH_DELAY_MS = 8000; // 올린 글이 블로그에 늦게 나타나는 것을 흉내 낸다.
 const OTHER_USER_ID = 1;
+const CHANGING_PATHS = ['/api/write/publish', '/api/write/update', '/api/write/remove'];
 
 // 고른 상황은 한 번 일어나면 '정상'으로 돌아간다. 충돌(계속)만 바꿀 때까지 이어진다.
 const SCENARIOS = {
@@ -18,8 +20,8 @@ const SCENARIOS = {
   forbidden: 'GitHub가 403으로 답함 (권한 없음)',
   conflict: '충돌 한 번 (다른 커밋이 먼저 올라감)',
   'conflict-always': '충돌 계속',
-  'github-lost': '올라갔지만 GitHub의 응답이 끊김',
-  'browser-lost': '올라갔지만 브라우저가 받을 응답이 끊김',
+  'github-lost': '반영됐지만 GitHub의 응답이 끊김',
+  'browser-lost': '반영됐지만 브라우저가 받을 응답이 끊김',
   'revoke-fails': '로그아웃할 때 토큰 폐기 실패',
 };
 
@@ -46,8 +48,18 @@ export function createFakeGitHub({ files, config, clientId, clientSecret, now = 
     return true;
   };
 
+  // 내용이 null인 파일은 지운다.
+  function applyChanges(files, changes) {
+    const result = new Map(files);
+    for (const [path, content] of changes) {
+      if (content === null) result.delete(path);
+      else result.set(path, content);
+    }
+    return result;
+  }
+
   function commitFiles(message, changes) {
-    const tree = store(trees, new Map([...(heads.length ? filesAt(head()) : []), ...Object.entries(changes)]));
+    const tree = store(trees, applyChanges(heads.length ? filesAt(head()) : [], Object.entries(changes)));
     const author = { name: 'other', email: 'other@example.com' };
     setHead(store(commits, { message, tree, parents: heads.length ? [head()] : [], author, committer: author }));
   }
@@ -105,8 +117,10 @@ export function createFakeGitHub({ files, config, clientId, clientSecret, now = 
     }
     if (method === 'POST' && path === 'git/trees') {
       const base = trees.get(body.base_tree);
-      if (!base) return reply(422);
-      return reply(201, { sha: store(trees, new Map([...base, ...body.tree.map((item) => [item.path, item.content])])) });
+      const isDeleted = (item) => item.sha === null;
+      if (!base || body.tree.some((item) => isDeleted(item) && !base.has(item.path))) return reply(422);
+      const changes = body.tree.map((item) => [item.path, isDeleted(item) ? null : item.content]);
+      return reply(201, { sha: store(trees, applyChanges(base, changes)) });
     }
     if (method === 'POST' && path === 'git/commits') return reply(201, { sha: store(commits, body) });
     if (method === 'PATCH' && path === `git/refs/heads/${config.branch}`) return updateRef(body);
@@ -161,7 +175,8 @@ export function createFakeGitHub({ files, config, clientId, clientSecret, now = 
         const { message, author, committer, parents } = commits.get(sha);
         const current = filesAt(sha);
         const before = parents.length ? filesAt(parents[0]) : new Map();
-        const changed = [...current].filter(([path, content]) => before.get(path) !== content).map(([path]) => path);
+        const paths = new Set([...before.keys(), ...current.keys()]);
+        const changed = [...paths].filter((path) => before.get(path) !== current.get(path));
         return { sha, message, author, committer, parents, files: current, changed };
       }).reverse();
     },
@@ -197,13 +212,32 @@ function authorizePage(github, config, query) {
   ].join(''));
 }
 
+// 글을 연 뒤 다른 기기나 PC에서 그 글을 바꾼 상황을 만든다.
+function changeElsewhere(github, action, path) {
+  const [{ files }, ...before] = github.history();
+  if (!files.has(path)) return;
+  if (action === 'edit') {
+    github.commitFiles('다른 곳에서 고침', { [path]: `${files.get(path)}\n다른 곳에서 고친 문장 ${before.length}\n` });
+  }
+  if (action === 'remove') {
+    const slug = path.slice('posts/'.length, -'.md'.length);
+    const index = removeSlug(files.get('posts/index.json'), slug);
+    github.commitFiles('다른 곳에서 지움', { [path]: null, 'posts/index.json': index });
+  }
+}
+
 function controlPage(github) {
   const buttons = Object.entries(SCENARIOS).map(([name, label]) =>
     `<p><button name="scenario" value="${name}">${label}</button>${github.scenario === name ? ' ← 지금' : ''}</p>`);
   const commits = github.history().map(({ message, author, changed }) =>
     `<li>${escapeHtml(`${message} / ${author.name} <${author.email}> / 바뀐 파일: ${changed.join(', ')}`)}</li>`);
+  const options = [...github.history()[0].files.keys()].filter((path) => path.endsWith('.md'))
+    .map((path) => `<option>${escapeHtml(path)}</option>`);
   return page('가짜 GitHub', `<p><a href="/apps/write/">글쓰기 페이지</a></p>
 <h2>다음에 일어날 일</h2><form method="post" action="/fake-github/">${buttons.join('')}</form>
+<h2>다른 곳에서 바꾸기</h2><form method="post" action="/fake-github/">
+<p><select name="path" aria-label="글">${options.join('')}</select></p>
+<p><button name="action" value="edit">다른 곳에서 고치기</button> <button name="action" value="remove">다른 곳에서 지우기</button></p></form>
 <h2>커밋</h2><ol reversed>${commits.join('')}</ol>`);
 }
 
@@ -244,8 +278,9 @@ async function start(port) {
     if (pathname === '/fake-github/authorize') return authorizePage(github, config, searchParams);
     if (pathname === '/fake-github/') {
       if (request.method === 'POST') {
-        const chosen = new URLSearchParams(await request.text()).get('scenario');
-        if (Object.hasOwn(SCENARIOS, chosen)) github.scenario = chosen;
+        const form = new URLSearchParams(await request.text());
+        if (Object.hasOwn(SCENARIOS, form.get('scenario'))) github.scenario = form.get('scenario');
+        changeElsewhere(github, form.get('action'), form.get('path'));
       }
       return controlPage(github);
     }
@@ -257,7 +292,7 @@ async function start(port) {
       const { method, headers } = incoming;
       const body = method === 'GET' || method === 'HEAD' ? undefined : incoming;
       const response = await handle(new Request(new URL(incoming.url, origin), { method, headers, body, duplex: 'half' }));
-      if (incoming.url === '/api/write/publish' && github.take('browser-lost')) {
+      if (CHANGING_PATHS.includes(incoming.url) && github.take('browser-lost')) {
         // 아무것도 보내지 않고 끊으면 브라우저가 스스로 다시 요청해 버린다.
         outgoing.writeHead(200, { 'Content-Length': 100 });
         outgoing.write('{', () => outgoing.destroy());

@@ -22,6 +22,7 @@
   <script type="module" src="../../js/theme.js"></script>
   <script type="module" src="app.js"></script>
 </head>
+<!-- data-views에는 그 부분을 보일 화면을 적는다. app.js의 setView가 보이고 숨긴다. -->
 <!-- 미리보기의 소제목에는 소문자로만 된 id가 붙는다. 겹치지 않도록 이 화면의 id에는 대문자를 넣는다. -->
 <body>
   <header class="site-header">
@@ -30,20 +31,22 @@
   </header>
 
   <main>
-    <h1 class="page-title">글쓰기</h1>
+    <h1 id="pageHeading" class="page-title" tabindex="-1">글쓰기</h1>
 
     <section id="otherAddress" hidden>
       <p>글쓰기는 아래 주소에서만 됩니다.</p>
       <p><a href="https://jhri-blog.vercel.app/apps/write/">https://jhri-blog.vercel.app/apps/write/</a></p>
     </section>
 
-    <section id="signedOut" hidden>
+    <section id="signedOut" data-views="signedOut" hidden>
       <p>블로그 주인만 글을 올릴 수 있습니다.</p>
       <p id="draftNote" hidden>이 기기에 쓰던 글이 있습니다. 로그인하면 이어서 쓸 수 있습니다.</p>
     </section>
 
-    <section id="postEditor" hidden>
-      <p class="help">제목과 본문을 쓰고 올리기를 누르세요. 쓰는 동안 이 기기에 자동으로 저장됩니다. 올린 글은 누구나 볼 수 있고, 이 페이지에서는 고치거나 지울 수 없습니다.</p>
+    <section id="postEditor" data-views="new edit" hidden>
+      <p id="editTarget" class="edit-target" data-views="edit" hidden></p>
+      <p class="help" data-views="new" hidden>제목과 본문을 쓰고 올리기를 누르세요. 쓰는 동안 이 기기에 자동으로 저장됩니다. 올린 글은 누구나 볼 수 있습니다. 고치거나 지우려면 아래의 올린 글 고치기·지우기를 누르세요.</p>
+      <p class="help" data-views="edit" hidden>고친 뒤 고친 글 올리기를 누르세요. 날짜, 주소, 요약, 태그는 바뀌지 않습니다. 고치기 전 내용은 GitHub의 공개 기록에 남습니다.</p>
       <details class="help">
         <summary>글 꾸미는 방법</summary>
         <p>빈 줄을 넣으면 문단이 나뉩니다. <code>## 소제목</code>, <code>**굵게**</code>, <code>- 목록</code>, <code>&gt; 인용</code>, <code>[글자](https://주소)</code>를 쓸 수 있습니다.</p>
@@ -61,26 +64,46 @@
       <div class="actions">
         <button id="previewButton" class="button" type="button">미리보기</button>
         <button id="publishButton" class="button primary" type="button">올리기</button>
+        <button id="quitButton" class="button" type="button" data-views="edit" hidden>그만두기</button>
       </div>
     </section>
 
     <p id="noticeText" class="notice" role="status"></p>
 
-    <form id="loginForm" action="../../api/write/login" hidden>
+    <section id="latestPost" hidden>
+      <label class="field-label" for="latestText">지금 블로그에 있는 글</label>
+      <textarea id="latestText" class="field" readonly></textarea>
+    </section>
+
+    <section id="postList" data-views="list" hidden>
+      <p id="emptyList" hidden>올린 글이 없습니다.</p>
+      <ul id="postRows" class="post-rows"></ul>
+      <p id="brokenPosts" hidden></p>
+    </section>
+
+    <form id="loginForm" action="../../api/write/login" data-views="signedOut" hidden>
       <button id="loginButton" class="button primary">GitHub로 로그인</button>
     </form>
-    <button id="logoutButton" class="button" type="button" hidden>로그아웃</button>
+    <div class="page-buttons">
+      <button id="openListButton" class="button" type="button" data-views="new" hidden>올린 글 고치기·지우기</button>
+      <button id="newPostButton" class="button" type="button" data-views="list" hidden>새 글 쓰기</button>
+      <button id="logoutButton" class="button" type="button" data-views="new list edit" hidden>로그아웃</button>
+    </div>
+    <div id="removeArea" class="remove-area" data-views="edit" hidden>
+      <button id="removeButton" class="button" type="button">이 글 지우기</button>
+    </div>
 
     <noscript><p>글을 쓰려면 JavaScript를 켜 주세요.</p></noscript>
     <p class="back"><a href="../../index.html">글 목록으로</a></p>
   </main>
 
-  <dialog id="confirmDialog" aria-labelledby="confirmHeading" aria-describedby="confirmTitle">
-    <h2 id="confirmHeading">이 글을 공개할까요?</h2>
-    <p id="confirmTitle" class="confirm-title"></p>
+  <dialog id="confirmDialog" aria-labelledby="confirmHeading" aria-describedby="confirmTitle confirmText">
+    <h2 id="confirmHeading"></h2>
+    <p id="confirmTitle"></p>
+    <p id="confirmText" class="confirm-text"></p>
     <div class="actions">
-      <button id="cancelButton" class="button" type="button">취소</button>
-      <button id="confirmButton" class="button primary" type="button">공개하기</button>
+      <button id="cancelButton" class="button" type="button"></button>
+      <button id="confirmButton" class="button primary" type="button"></button>
     </div>
   </dialog>
 </body>

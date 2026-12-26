@@ -10,6 +10,7 @@ const LOGIN = '__Host-write-login';
 const SESSION = '__Host-write-session';
 const START = Date.UTC(2026, 11, 25, 5, 30);
 const post = { slug: '2026-12-25-143012', title: '제목', body: '본문' };
+const oldText = '---\ntitle: 옛글\ndate: 2026-12-14\n---\n\n본문\n';
 
 // 브라우저처럼 쿠키를 모아 두었다가 함께 보낸다.
 function setUp({ env = { GITHUB_CLIENT_ID: 'test-client', GITHUB_CLIENT_SECRET: SECRET }, wrap = (fetch) => fetch } = {}) {
@@ -259,5 +260,122 @@ test('아무것도 기록하지 않는다', async (t) => {
   github.scenario = 'github-lost';
   await publish();
   await publish();
+  assert.ok(spies.every((spy) => spy.mock.callCount() === 0));
+});
+
+// 'old'가 올바른 글인 상태에서 로그인하고 그 글을 연다.
+async function openOld(options) {
+  const app = setUp(options);
+  app.github.commitFiles('준비', { 'posts/old.md': oldText });
+  await app.logIn();
+  const { version } = await (await app.call('posts', { query: '?slug=old' })).json();
+  const send = (name, input, more = {}) =>
+    app.call(name, { method: 'POST', body: typeof input === 'string' ? input : JSON.stringify(input), ...more });
+  return { ...app, version, send, commits: () => app.github.history().length };
+}
+
+test('posts: 목록과 글 하나를 읽는다', async () => {
+  const { call, version } = await openOld();
+  const list = await call('posts', { headers: {} });
+  assert.deepEqual([list.status, await list.json()], [200, { posts: [{ slug: 'old', head: oldText.slice(0, -5) }] }]);
+  const one = await call('posts', { query: '?slug=old', headers: {} });
+  assert.deepEqual([one.status, await one.json()], [200, { slug: 'old', text: oldText, version }]);
+});
+
+test('posts: 로그인, 주소, 없는 글, 잘못된 목록', async () => {
+  await expectError(await setUp().call('posts'), 401, 'login');
+  await expectError(await setUp().call('posts', { query: '?slug=old' }), 401, 'login');
+  const { call, github } = await openOld();
+  for (const slug of ['', 'Old', '../index', '..%2Findex', 'old.md', 'a%0A']) {
+    await expectError(await call('posts', { query: `?slug=${slug}` }), 400, 'bad_slug');
+  }
+  await expectError(await call('posts', { query: '?slug=none' }), 404, 'gone');
+  github.commitFiles('목록 깨기', { 'posts/index.json': '{}' });
+  await expectError(await call('posts'), 400, 'bad_index');
+});
+
+test('update: 글을 고치고, 같은 요청을 다시 보내면 커밋하지 않는다', async () => {
+  const { send, version, github, commits } = await openOld();
+  const before = commits();
+  const input = { slug: 'old', version, title: ' 고친\n글 ', body: '\r\n고친 본문\r\n' };
+  for (const committed of [true, false]) {
+    const response = await send('update', input);
+    assert.deepEqual([response.status, await response.json()], [200, { slug: 'old', committed }]);
+  }
+  assert.equal(commits(), before + 1);
+  assert.equal(github.history()[0].files.get('posts/old.md'), '---\ntitle: 고친 글\ndate: 2026-12-14\n---\n\n고친 본문\n');
+});
+
+test('remove: 글을 지우고, 다시 보내도 성공한다', async () => {
+  const { send, version, github, commits } = await openOld();
+  const before = commits();
+  for (const committed of [true, false]) {
+    const response = await send('remove', { slug: 'old', version });
+    assert.deepEqual([response.status, await response.json()], [200, { slug: 'old', committed }]);
+  }
+  assert.equal(commits(), before + 1);
+  assert.deepEqual([...github.history()[0].files.keys()], ['posts/index.json']);
+});
+
+test('update, remove: Origin, 로그인, 형식, 값의 순서로 확인한다', async () => {
+  const input = { slug: 'old', version: '0'.repeat(64), title: '제목', body: '본문' };
+  const { send, cookies, commits } = await openOld();
+  const session = cookies.get(SESSION);
+  const before = commits();
+  for (const name of ['update', 'remove']) {
+    cookies.clear();
+    for (const headers of [{}, { Origin: 'null' }, { Origin: 'https://example.com' }]) {
+      await expectError(await send(name, '{', { headers }), 403, 'bad_origin');
+    }
+    await expectError(await send(name, '{'), 401, 'login');
+    cookies.set(SESSION, session);
+    for (const text of ['', '{', 'null', '[]', 'a'.repeat(1024 * 1024 + 1)]) {
+      await expectError(await send(name, text), 400, 'bad_request');
+    }
+    for (const slug of ['../index', 'Old', 'old/../a', '', null, ['old']]) {
+      await expectError(await send(name, { ...input, slug }), 400, 'bad_slug');
+    }
+    for (const version of ['', 'a', '0'.repeat(65), 'G'.repeat(64), `${'0'.repeat(64)}\n`, null, ['0'.repeat(64)]]) {
+      await expectError(await send(name, { ...input, version }), 400, 'bad_request');
+    }
+    await expectError(await send(name, input), 409, 'changed');
+  }
+  await expectError(await send('update', { ...input, title: ' ' }), 400, 'bad_title');
+  await expectError(await send('update', { ...input, body: 3 }), 400, 'bad_body');
+  assert.equal(commits(), before);
+});
+
+test('update, remove: 실패를 정해진 오류로 바꾼다', async () => {
+  const { send, version, github, cookies } = await openOld();
+  const input = { slug: 'old', version, title: '제목', body: '본문' };
+  await expectError(await send('update', { ...input, slug: 'none' }), 404, 'gone');
+  for (const name of ['update', 'remove']) {
+    github.scenario = 'forbidden';
+    await expectError(await send(name, input), 502, 'github_denied');
+    github.scenario = 'conflict-always';
+    await expectError(await send(name, input), 409, 'conflict');
+    github.scenario = 'normal';
+  }
+  github.commitFiles('깨기', { 'posts/old.md': '형식이 틀린 글', 'posts/index.json': '{}' });
+  await expectError(await send('update', input), 400, 'bad_post');
+  await expectError(await send('remove', input), 400, 'bad_index');
+  github.scenario = 'unauthorized';
+  await expectError(await send('update', input), 401, 'login');
+  assert.equal(cookies.size, 0);
+});
+
+test('posts, update, remove: 정해진 방식, 환경 변수, 기록', async (t) => {
+  const spies = ['log', 'info', 'warn', 'error', 'debug'].map((name) => t.mock.method(console, name, () => {}));
+  const { send, call, version, github } = await openOld();
+  for (const [name, method] of [['posts', 'POST'], ['posts', 'HEAD'], ['update', 'GET'], ['remove', 'DELETE']]) {
+    assert.equal((await call(name, { method })).status, 405);
+  }
+  github.scenario = 'github-lost';
+  await expectError(await send('update', { slug: 'old', version, title: '제목', body: '본문' }), 502, 'github_failed');
+  const empty = setUp({ env: {} });
+  await expectError(await empty.call('posts'), 500, 'not_configured');
+  for (const name of ['update', 'remove']) {
+    await expectError(await empty.call(name, { method: 'POST', body: '{}' }), 500, 'not_configured');
+  }
   assert.ok(spies.every((spy) => spy.mock.callCount() === 0));
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeSlug, parseDraft } from './draft.js';
+import { makeSlug, parseDraft, parseEditDraft } from './draft.js';
 import { checkSlug } from './server/post.mjs';
 
 test('makeSlug: 한국 시간으로 만든다', () => {
@@ -26,4 +26,19 @@ test('parseDraft: 읽을 수 없으면 null', () => {
   for (const text of [null, undefined, '', '{', 'null', '3', '[]', '{}', '{"title":"가"}', '{"title":1,"body":""}']) {
     assert.equal(parseDraft(text), null);
   }
+});
+
+test('parseEditDraft: 고치던 글을 읽는다', () => {
+  const draft = { slug: 'old', version: 'a', publishedTitle: '옛 제목', title: '', body: '본문\n' };
+  assert.deepEqual(parseEditDraft(JSON.stringify(draft)), draft);
+  assert.deepEqual(parseEditDraft(JSON.stringify({ ...draft, more: 1 })), draft);
+});
+
+test('parseEditDraft: 하나라도 없거나 문자열이 아니면 null', () => {
+  const draft = { slug: 'old', version: 'a', publishedTitle: '옛 제목', title: '제목', body: '본문' };
+  for (const key of Object.keys(draft)) {
+    assert.equal(parseEditDraft(JSON.stringify({ ...draft, [key]: undefined })), null);
+    assert.equal(parseEditDraft(JSON.stringify({ ...draft, [key]: 3 })), null);
+  }
+  for (const text of [null, undefined, '', '{', 'null', '3', '[]', '{}']) assert.equal(parseEditDraft(text), null);
 });

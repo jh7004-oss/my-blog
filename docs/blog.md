@@ -73,6 +73,19 @@ tags: 일상, 개발
 
 `title`과 `date`는 필수다. 제목, 날짜 등은 front matter에만 두고 `index.json`에 중복해서 적지 않는다. 목록은 날짜 내림차순으로 정렬한다.
 
+## 글 수정과 삭제
+
+글쓰기 페이지의 "올린 글 고치기·지우기"에서 한다. 제목과 본문만 바뀌고 날짜, 주소, 요약, 태그는 그대로다. 요약과 태그를 바꾸려면 `posts/<slug>.md`를 직접 고친다. 새 글과 마찬가지로 GitHub에 바로 커밋되므로, PC에서 작업하기 전에 `git pull`로 받아 온다.
+
+직접 지울 때는 `posts/<slug>.md`와 `posts/index.json`의 slug를 함께 지운다. 그 글로 가는 링크가 다른 글에 있는지 `posts/`에서 찾아본다.
+
+지운 글을 되살릴 때:
+
+1. `git log --diff-filter=D --oneline -- posts/`로 지운 커밋을 찾는다. 글쓰기 페이지에서 지운 커밋의 메시지는 `글 삭제: <slug>`다.
+2. `git restore --source=<지운 커밋>^ -- posts/<slug>.md`로 파일을 되돌리고, `posts/index.json`에 slug를 다시 넣는다.
+
+고치기 전 내용은 `git log -p -- posts/<slug>.md`로 본다. 지우거나 고쳐도 예전 내용은 공개 저장소의 기록에 남으므로, 알려지면 안 되는 내용은 처음부터 올리지 않는다.
+
 ## 마크다운 변환
 
 - 지원 문법: 제목, 문단, 굵게, 기울임, 취소선, 링크, 이미지, 순서 있는/없는 목록(중첩 포함), 인용, 인라인 코드, 코드 블록, 표, 구분선
@@ -104,4 +117,4 @@ tags: 일상, 개발
 - 목록과 상세 페이지를 브라우저에서 열어 콘솔 오류가 없는지 확인한다.
 - 화면을 바꿨다면 라이트/다크 모드와 360px/데스크톱 너비를 모두 확인한다.
 - 파서를 바꿨다면 `tests/markdown.test.mjs`에 해당 사례를 추가한다.
-- `css/style.css`, `js/theme.js`, `js/markdown.js`는 글쓰기 페이지도 불러온다. 바꿨다면 `node apps/write/dev/server.mjs`를 켜고 `http://localhost:8787/apps/write/`도 확인한다. 이 서버는 가짜 GitHub를 쓰므로 실제 글이 올라가지 않는다.
+- `css/style.css`, `js/theme.js`, `js/markdown.js`, `js/posts.js`는 글쓰기 페이지도 불러온다. `js/posts.js`의 머리 부분 해석을 바꾸면 `apps/write/server/post.mjs`의 `HEAD`, `TITLE_LINE`도 맞춘다. 바꿨다면 `node apps/write/dev/server.mjs`를 켜고 `http://localhost:8787/apps/write/`도 확인한다. 이 서버는 가짜 GitHub를 쓰므로 실제 글이 올라가지 않는다.
